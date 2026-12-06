@@ -1,0 +1,31 @@
+name: Build Plurinational Map
+
+on:
+  push:
+    paths:
+      - 'data/raw/**'
+      - 'scripts/build_map.py'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install Geospatial Stack
+        run: pip install geopandas shapely pyogrio
+      - name: Run Boolean Map Pipeline
+        run: python scripts/build_map.py
+      - name: Commit Output Layers
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/output/
+          git diff --staged --quiet || git commit -m "Rebuild map GeoJSON outputs [skip ci]"
+          git push
