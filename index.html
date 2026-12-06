@@ -88,6 +88,130 @@
 
   loadLayer(
     'data/output/indigenous_overlaps.geojson',
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plurinational Turtle Island Map</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    html, body, #map {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #1b2024;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .leaflet-control-layers {
+      max-height: 55vh;
+      overflow-y: auto;
+      font-size: 12px;
+    }
+    .map-legend {
+      background: rgba(255, 255, 255, 0.94);
+      padding: 10px 12px;
+      border-radius: 6px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+      line-height: 1.45;
+      color: #1f2937;
+      font-size: 12px;
+      max-width: 240px;
+    }
+    .map-legend h4 {
+      margin: 0 0 6px 0;
+      font-size: 13px;
+      font-weight: 700;
+      border-bottom: 1px solid #d1d5db;
+      padding-bottom: 4px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      margin-bottom: 5px;
+    }
+    .legend-item:last-child {
+      margin-bottom: 0;
+    }
+    .legend-swatch {
+      width: 15px;
+      height: 15px;
+      margin-right: 8px;
+      border-radius: 3px;
+      flex-shrink: 0;
+      border: 1px solid rgba(0, 0, 0, 0.45);
+    }
+  </style>
+</head>
+<body>
+<div id="map"></div>
+<script>
+  const map = L.map('map').setView([43, -96], 4);
+
+  L.tileLayer(
+    'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_5m3z_1_f5753f8c1667d6d7891eb71d',
+    {
+      attribution: '&copy; OpenStreetMap contributors, &copy; CARTO',
+      maxZoom: 19
+    }
+  ).addTo(map);
+
+  const layerControl = L.control.layers(null, null, { collapsed: true }).addTo(map);
+
+  async function loadLayer(path, label, style, popupFn, visible = true) {
+    try {
+      const resp = await fetch(path);
+      if (!resp.ok) {
+        console.warn(`Layer not found yet: ${path} (${resp.status})`);
+        return;
+      }
+      const geojson = await resp.json();
+      const layer = L.geoJSON(geojson, {
+        style,
+        onEachFeature: (feature, lyr) => {
+          if (popupFn && feature.properties) {
+            const html = popupFn(feature.properties);
+            if (html) lyr.bindPopup(html);
+          }
+        }
+      });
+      if (visible) layer.addTo(map);
+      layerControl.addOverlay(layer, label);
+    } catch (err) {
+      console.error(`Failed to load ${path}:`, err);
+    }
+  }
+
+  // 1. Residual Bioregions (snapped outside sovereign Indigenous & New Afrika borders)
+  loadLayer(
+    'data/output/residual_bioregions.geojson',
+    'Unclaimed Bioregions (5-State Mask)',
+    { color: '#5c5346', weight: 1, fillColor: '#c2b8a3', fillOpacity: 0.45 },
+    (p) => p.BIOREGION ? `<strong>Bioregion:</strong> ${p.BIOREGION}` : null,
+    true
+  );
+
+  loadLayer(
+    'data/output/residual_bioregions_bb_variant.geojson',
+    'Unclaimed Bioregions (Black Belt Mask)',
+    { color: '#5c5346', weight: 1, fillColor: '#b5aa94', fillOpacity: 0.45 },
+    (p) => p.BIOREGION ? `<strong>Bioregion:</strong> ${p.BIOREGION}` : null,
+    false
+  );
+
+  // 2. Indigenous Nations & Conflicting Claims
+  loadLayer(
+    'data/output/indigenous_nations.geojson',
+    'Indigenous Nations',
+    { color: '#1b4332', weight: 1.2, fillColor: '#2d6a4f', fillOpacity: 0.65 },
+    (p) => p.Nation ? `<strong>Indigenous Nation:</strong> ${p.Nation}` : null,
+    true
+  );
+
+  loadLayer(
+    'data/output/indigenous_overlaps.geojson',
     'Conflicting Indigenous Claims',
     { color: '#d97706', weight: 1.5, fillColor: '#fbbf24', fillOpacity: 0.5 },
     (p) => (p.Nation_A && p.Nation_B) ? `<strong>Overlapping Claim:</strong> ${p.Nation_A} &times; ${p.Nation_B}` : null,
@@ -113,6 +237,43 @@
 
   loadLayer(
     'data/output/new_afrika_black_belt_final.geojson',
+    'New Afrika (Black Belt Core)',
+    { color: '#500724', weight: 1.5, fillColor: '#be123c', fillOpacity: 0.7 },
+    () => '<strong>New Afrika:</strong> Black Belt Core (Indigenous enclaves removed)',
+    false
+  );
+
+  loadLayer(
+    'data/output/indigenous_in_na_bb.geojson',
+    'Autonomous Indigenous (in Black Belt)',
+    { color: '#15803d', weight: 1.5, fillColor: '#90EE90', fillOpacity: 0.9 },
+    (p) => p.Nation ? `<strong>Autonomous Indigenous Nation (in Black Belt):</strong> ${p.Nation}` : null,
+    false
+  );
+
+  // 4. Bottom-Left Legend Box
+  const legend = L.control({ position: 'bottomleft' });
+  legend.onAdd = function () {
+    const div = L.DomUtil.create('div', 'map-legend');
+    const items = [
+      { color: '#2d6a4f', label: 'Indigenous Nations' },
+      { color: '#fbbf24', label: 'Conflicting Indigenous Claims' },
+      { color: '#b91c1c', label: 'New Afrika (5-State Claim)' },
+      { color: '#be123c', label: 'New Afrika (Black Belt Core)' },
+      { color: '#90EE90', label: 'Autonomous Indigenous (in New Afrika)' },
+      { color: '#c2b8a3', label: 'Unclaimed Bioregions' }
+    ];
+    div.innerHTML = '<h4>Map Legend</h4>' + items.map(i =>
+      `<div class="legend-item"><span class="legend-swatch" style="background:${i.color}"></span><span>${i.label}</span></div>`
+    ).join('');
+    return div;
+  };
+  legend.addTo(map);
+</script>
+</body>
+</html>
+
+data/output/new_afrika_black_belt_final.geojson',
     'New Afrika (Black Belt Core)',
     { color: '#500724', weight: 1.5, fillColor: '#be123c', fillOpacity: 0.7 },
     () => '<strong>New Afrika:</strong> Black Belt Core (Indigenous enclaves removed)',
