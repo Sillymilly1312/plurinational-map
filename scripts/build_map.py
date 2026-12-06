@@ -31,9 +31,12 @@ def download_file(url: str, dest_path: str) -> str:
 
 
 def clean_geom(gdf: gpd.GeoDataFrame, tol: float = 1500.0) -> gpd.GeoDataFrame:
+    """Remove null/empty geometries and repair topology before boolean operations."""
     gdf = gdf[gdf.geometry.notnull() & ~gdf.geometry.is_empty].copy()
+    gdf["geometry"] = gdf.geometry.make_valid()
     gdf["geometry"] = gdf["geometry"].simplify(tol, preserve_topology=True).buffer(0)
-    return gdf[gdf.geometry.notnull() & ~gdf.geometry.is_empty]
+    gdf["geometry"] = gdf.geometry.make_valid()
+    return gdf[gdf.geometry.notnull() & ~gdf.geometry.is_empty].copy()
 
 
 def fetch_geoboundaries(iso3: str, adm: str, out_path: str) -> gpd.GeoDataFrame:
@@ -183,7 +186,7 @@ else:
         tol=1200.0,
     )
 
-indig_union = indigenous.dissolve()
+indig_union = clean_geom(indigenous.dissolve(), tol=1200.0)
 
 indig_in_na_state = clean_geom(
     gpd.overlay(indigenous, na_state_raw[["geometry"]], how="intersection"),
@@ -198,30 +201,29 @@ indig_in_na_bb = clean_geom(
     gpd.overlay(indigenous, na_bb_raw[["geometry"]], how="intersection"),
     tol=1000.0,
 )
-na_bb_final = clean_geom(
+a_bb_final = clean_geom(
     gpd.overlay(na_bb_raw[["geometry"]], indig_union[["geometry"]], how="difference"),
     tol=1200.0,
 )
 
 indig_in_na_state.to_crs("EPSG:4326").to_file(f"{OUT_DIR}/indigenous_in_na_state.geojson", driver="GeoJSON")
-na_state_final.to_crs("EPSG:4326").to_file(f"{OUT_DIR}/new_afrika_state_final.geojson", driver="GeoJSON")
+a_state_final.to_crs("EPSG:4326").to_file(f"{OUT_DIR}/new_afrika_state_final.geojson", driver="GeoJSON")
 indig_in_na_bb.to_crs("EPSG:4326").to_file(f"{OUT_DIR}/indigenous_in_na_bb.geojson", driver="GeoJSON")
-na_bb_final.to_crs("EPSG:4326").to_file(f"{OUT_DIR}/new_afrika_black_belt_final.geojson", driver="GeoJSON")
+a_bb_final.to_crs("EPSG:4326").to_file(f"{OUT_DIR}/new_afrika_black_belt_final.geojson", driver="GeoJSON")
 
 # 5. Snap residual bioregions to unclaimed land only
 mask_state = gpd.overlay(indig_union[["geometry"]], na_state_final[["geometry"]], how="union").dissolve()
 residual_state = clean_geom(
-    gpd.overlay(bioregions, mask_state[["geometry"]], how="difference"),
+    gpd.overlay(bioregions, clean_geom(mask_state, tol=1200.0)[["geometry"]], how="difference"),
     tol=1200.0,
 )
 residual_state.to_crs("EPSG:4326").to_file(f"{OUT_DIR}/residual_bioregions.geojson", driver="GeoJSON")
 
 mask_bb = gpd.overlay(indig_union[["geometry"]], na_bb_final[["geometry"]], how="union").dissolve()
 residual_bb = clean_geom(
-    gpd.overlay(bioregions, mask_bb[["geometry"]], how="difference"),
+    gpd.overlay(bioregions, clean_geom(mask_bb, tol=1200.0)[["geometry"]], how="difference"),
     tol=1200.0,
 )
 residual_bb.to_crs("EPSG:4326").to_file(f"{OUT_DIR}/residual_bioregions_bb_variant.geojson", driver="GeoJSON")
 
-print("Build complete! Outputs written to data/output/."
-)
+print("Build complete! Outputs written to data/output/.")
