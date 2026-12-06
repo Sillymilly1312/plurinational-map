@@ -5,6 +5,7 @@ on:
     paths:
       - 'data/raw/**'
       - 'scripts/build_map.py'
+      - '.github/workflows/build_map.yml'
   workflow_dispatch:
 
 permissions:
@@ -19,8 +20,10 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install Geospatial Stack
-        run: pip install geopandas shapely pyogrio
+        run: pip install geopandas shapely pyogrio requests pandas
       - name: Run Boolean Map Pipeline
+        env:
+          NATIVE_LAND_KEY: ${{ secrets.NATIVE_LAND_KEY }}
         run: python scripts/build_map.py
       - name: Commit Output Layers
         run: |
