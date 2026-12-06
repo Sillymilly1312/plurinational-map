@@ -598,8 +598,7 @@ mask_bb = gpd.overlay(indig_union[["geometry"]], na_bb_final[["geometry"]], how=
 residual_bb = clean_geom(gpd.overlay(bioregions, mask_bb[["geometry"]], how="difference"), tol=1200.0)
 residual_bb.to_crs("EPSG:4326").to_file(f"{OUT_DIR}/residual_bioregions_bb_variant.geojson", driver="GeoJSON")
 
-print("Build complete! Outputs written to data/output/.")
-"geometry"]], how="intersection")
+print("Build complete! Outputs written to data/output/.")"geometry"]], how="intersection")
 indig_in_na_bb = clean_geom(indig_in_na_bb, tol=1000.0)
 na_bb_final = gpd.overlay(na_bb_raw[["geometry"]], indig_union[["geometry"]], how="difference")
 na_bb_final = clean_geom(na_bb_final, tol=1200.0)
