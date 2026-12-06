@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plurinational Turtle Island Map</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #141414; }
+  </style>
+</head>
+<body>
+<div id="map"></div>
+<script>
+  const map = L.map('map').setView([43, -96], 4);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    attribution: '&copy; OpenStreetMap &copy; CARTO'
+  }).addTo(map);
+
+  const layerControl = L.control.layers(null, null, { collapsed: false }).addTo(map);
+
+  async function loadLayer(path, label, style, popupProp, visible = true) {
+    const resp = await fetch(path);
+    if (!resp.ok) return;
+    const geojson = await resp.json();
+    const layer = L.geoJSON(geojson, {
+      style,
+      onEachFeature: (feature, lyr) => {
+        if (popupProp && feature.properties && feature.properties[popupProp]) {
+          lyr.bindPopup(`<strong>${label}:</strong> ${feature.properties[popupProp]}`);
+        }
+      }
+    });
+    if (visible) layer.addTo(map);
+    layerControl.addOverlay(layer, label);
+  }
+
+  loadLayer('data/output/residual_bioregions.geojson', 'Unclaimed Bioregions', { color: '#7a7267', weight: 1, fillColor: '#c2b8a3', fillOpacity: 0.45 }, 'NA_L2NAME', true);
+  loadLayer('data/output/indigenous_nations.geojson', 'Indigenous Nations', { color: '#1b4332', weight: 1, fillColor: '#2d6a4f', fillOpacity: 0.65 }, 'Name', true);
+  loadLayer('data/output/indigenous_overlaps.geojson', 'Conflicting Indigenous Claims', { color: '#ffd166', weight: 1.5, fillColor: '#ffd166', fillOpacity: 0.45 }, 'Nation_A', true);
+  loadLayer('data/output/new_afrika_state_final.geojson', 'New Afrika (5-State Claim)', { color: '#800f2f', weight: 1.5, fillColor: '#a4133c', fillOpacity: 0.7 }, null, true);
+  loadLayer('data/output/new_afrika_black_belt_final.geojson', 'New Afrika (Black Belt Core)', { color: '#590d22', weight: 1.5, fillColor: '#c9184a', fillOpacity: 0.75 }, null, false);
+  loadLayer('data/output/indigenous_in_na_state.geojson', 'Autonomous Indigenous (New Afrika)', { color: '#2b9348', weight: 1.5, fillColor: '#90EE90', fillOpacity: 0.9 }, 'Name', true);
+</script>
+</body>
+</html>
