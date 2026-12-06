@@ -148,7 +148,7 @@ indigenous = clean_geom(indigenous.dissolve(by="Nation").reset_index(), tol=1200
 
 left_ind = indigenous.rename(columns={"Nation": "Nation_A"})
 right_ind = indigenous.rename(columns={"Nation": "Nation_B"})
-overlaps = gpd.overlay(left_ind, right_ind, how="intersection")
+overlaps = clean_geom(gpd.overlay(left_ind, right_ind, how="intersection"), tol=1000.0)
 overlaps = clean_geom(overlaps[overlaps["Nation_A"] < overlaps["Nation_B"]], tol=1000.0)
 
 indigenous.to_crs("EPSG:4326").to_file(f"{OUT_DIR}/indigenous_nations.geojson", driver="GeoJSON")
@@ -207,7 +207,8 @@ a_bb_final = clean_geom(
 )
 
 indig_in_na_state.to_crs("EPSG:4326").to_file(f"{OUT_DIR}/indigenous_in_na_state.geojson", driver="GeoJSON")
-a_state_final.to_crs("EPSG:4326").to_file(f"{OUT_DIR}/new_afrika_state_final.geojson", driver="GeoJSON")
+a_state_final = na_state_final
+na_state_final.to_crs("EPSG:4326").to_file(f"{OUT_DIR}/new_afrika_state_final.geojson", driver="GeoJSON")
 indig_in_na_bb.to_crs("EPSG:4326").to_file(f"{OUT_DIR}/indigenous_in_na_bb.geojson", driver="GeoJSON")
 a_bb_final.to_crs("EPSG:4326").to_file(f"{OUT_DIR}/new_afrika_black_belt_final.geojson", driver="GeoJSON")
 
@@ -219,7 +220,7 @@ residual_state = clean_geom(
 )
 residual_state.to_crs("EPSG:4326").to_file(f"{OUT_DIR}/residual_bioregions.geojson", driver="GeoJSON")
 
-mask_bb = gpd.overlay(indig_union[["geometry"]], na_bb_final[["geometry"]], how="union").dissolve()
+mask_bb = gpd.overlay(indig_union[["geometry"]], a_bb_final[["geometry"]], how="union").dissolve()
 residual_bb = clean_geom(
     gpd.overlay(bioregions, clean_geom(mask_bb, tol=1200.0)[["geometry"]], how="difference"),
     tol=1200.0,
@@ -227,3 +228,4 @@ residual_bb = clean_geom(
 residual_bb.to_crs("EPSG:4326").to_file(f"{OUT_DIR}/residual_bioregions_bb_variant.geojson", driver="GeoJSON")
 
 print("Build complete! Outputs written to data/output/.")
+
